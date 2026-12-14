@@ -46,6 +46,7 @@
             font-weight: bold;
             min-height: 44px;
             padding: 0 10px;
+            word-break: break-word;
         }
     </style>
 </head>
@@ -78,20 +79,30 @@
 
         setResult("#f1c40f", "⏳ กำลังตรวจสอบรหัส...");
 
+        const formBody = new URLSearchParams();
+        formBody.append("decodedText", decodedText);
+
         fetch(APPS_SCRIPT_URL, {
             method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ decodedText: decodedText })
+            body: formBody
         })
         .then(function(response) {
-            if (!response.ok) {
-                throw new Error("HTTP " + response.status);
-            }
-            return response.json();
+            return response.text().then(function(rawText) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status + ": " + rawText.slice(0, 80));
+                }
+                try {
+                    return JSON.parse(rawText);
+                } catch (parseErr) {
+                    throw new Error("ตอบกลับไม่ใช่ JSON: " + rawText.slice(0, 80));
+                }
+            });
         })
         .then(function(res) {
             if (res && res.status === "success") {
                 setResult("#2ecc71", "🟢 " + res.message);
+            } else if (res && res.status === "duplicate") {
+                setResult("#f1c40f", "🟡 " + res.message);
             } else {
                 setResult("#e74c3c", "🔴 " + ((res && res.message) || "เกิดข้อผิดพลาดไม่ทราบสาเหตุ"));
             }
